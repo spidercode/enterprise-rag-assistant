@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pytest
+httpx2
+pydantic-settings
+ruff
+SQLAlchemy>=2.0,<3.0
+psycopg[binary]>=3.2,<4.0
+alembic>=1.14,<2.0
