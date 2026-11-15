@@ -20,6 +20,9 @@ include = ["app*"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-ra"
+markers = [
+    "integration: tests requiring a real PostgreSQL database",
+]
 
 [tool.ruff]
 line-length = 88
@@ -27,3 +30,9 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/**" = ["E501"]
+
+[tool.ruff.lint.flake8-type-checking]
+exempt-modules = ["typing", "sqlalchemy.orm"]

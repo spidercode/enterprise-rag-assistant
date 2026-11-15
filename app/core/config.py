@@ -14,14 +14,18 @@ class Settings(BaseSettings):
     database_user: str = "rag_user"
     database_password: str = ""
 
+    #OpenAI LLM Configuration
+    openai_api_key: str = ""
+    openai_model: str = "gpt-6-luna"
+
     model_config = SettingsConfigDict(
-        env_file=".env", 
-        env_file_encoding="utf-8", 
+        env_file=".env",
+        env_file_encoding="utf-8",
         extra="ignore")
 
 
     @property
-    def database_url(self) -> str: 
+    def database_url(self) -> str:
         from sqlalchemy import URL
 
         return URL.create(
@@ -34,5 +38,5 @@ class Settings(BaseSettings):
         ).render_as_string(hide_password=False)
 
 @lru_cache
-def get_settings() -> Settings: 
+def get_settings() -> Settings:
     return  Settings()

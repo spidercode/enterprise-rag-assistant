@@ -5,6 +5,8 @@ services:
       context: .
       dockerfile: Dockerfile
     image: enterprise-rag-assistant-api:dev
+    env_file:
+      - .env
     ports:
       - "8000:8000"
     environment:

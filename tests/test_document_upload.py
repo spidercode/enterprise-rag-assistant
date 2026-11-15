@@ -1,0 +1,232 @@
+import pymupdf
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.db.session import Base, get_db
+from app.main import app
+from app.models.document import Document
+from app.models.document_chunk import DocumentChunk
+
+TEST_DATABASE_URL = "sqlite://"
+
+test_engine = create_engine(
+    TEST_DATABASE_URL,
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
+
+TestingSessionLocal = sessionmaker(
+    bind=test_engine,
+    class_=Session,
+    autoflush=False,
+    expire_on_commit=False,
+)
+
+
+@pytest.fixture
+def client():
+    """Provide an isolated in-memory database for each test."""
+    Base.metadata.create_all(bind=test_engine)
+
+    def override_get_db():
+        with TestingSessionLocal() as db:
+            yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=test_engine)
+
+
+def create_test_pdf(text: str = "Enterprise RAG Assistant") -> bytes:
+    """Generate a small PDF in memory for testing."""
+    document = pymupdf.open()
+    page = document.new_page()
+
+    if text:
+        page.insert_text((72, 72), text)
+
+    pdf_bytes = document.tobytes()
+    document.close()
+
+    return pdf_bytes
+
+
+def test_upload_valid_pdf_returns_extracted_text_and_saves_metadata(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pdf_bytes = create_test_pdf("Enterprise RAG Assistant")
+    generated_texts: list[str] = []
+
+    def fake_generate_embeddings(
+        texts: list[str],
+    ) -> list[list[float]]:
+        generated_texts.extend(texts)
+
+        return [
+            [float(index + 1)] * 384
+            for index, _ in enumerate(texts)
+        ]
+
+    monkeypatch.setattr(
+        "app.main.generate_embeddings",
+        fake_generate_embeddings,
+    )
+
+    response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "sample.pdf",
+                pdf_bytes,
+                "application/pdf",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+    assert data["document_id"] > 0
+    assert data["filename"] == "sample.pdf"
+    assert data["source_type"] == "pdf"
+    assert data["status"] == "processed"
+    assert data["size_bytes"] == len(pdf_bytes)
+    assert data["character_count"] > 0
+    assert data["chunk_count"] >= 1
+    assert "Enterprise RAG Assistant" in data["text"]
+
+    with TestingSessionLocal() as db:
+        saved_document = db.get(Document, data["document_id"])
+
+        assert saved_document is not None
+        assert saved_document.filename == "sample.pdf"
+        assert saved_document.source_type == "pdf"
+        assert saved_document.status == "processed"
+
+        saved_chunks = (
+            db.query(DocumentChunk)
+            .filter(
+                DocumentChunk.document_id == data["document_id"]
+            )
+            .order_by(DocumentChunk.chunk_index)
+            .all()
+        )
+
+        assert len(saved_chunks) == data["chunk_count"]
+        assert [chunk.chunk_index for chunk in saved_chunks] == list(
+            range(data["chunk_count"])
+        )
+        assert all(
+            chunk.document_id == data["document_id"]
+            for chunk in saved_chunks
+        )
+        assert all(chunk.content.strip() for chunk in saved_chunks)
+
+        # Verify that every chunk has its corresponding embedding.
+        assert len(generated_texts) == len(saved_chunks)
+
+        for index, saved_chunk in enumerate(saved_chunks):
+            assert saved_chunk.content == generated_texts[index]
+            assert saved_chunk.embedding is not None
+            assert len(saved_chunk.embedding) == 384
+            assert saved_chunk.embedding == [float(index + 1)] * 384
+
+def test_upload_rejects_non_pdf_filename(client: TestClient) -> None:
+    response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "document.txt",
+                b"Some text",
+                "application/pdf",
+            )
+        },
+    )
+
+    assert response.status_code == 415
+    assert "Only PDF files are supported" in response.json()["detail"]
+
+
+def test_upload_rejects_incorrect_content_type(client: TestClient) -> None:
+    response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "sample.pdf",
+                create_test_pdf(),
+                "text/plain",
+            )
+        },
+    )
+
+    assert response.status_code == 415
+    assert "Content-Type must be application/pdf" in response.json()["detail"]
+
+
+def test_upload_rejects_file_larger_than_10_mb(client: TestClient) -> None:
+    oversized_pdf = b"%PDF-1.7\n" + (b"x" * (10 * 1024 * 1024))
+
+    response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "large.pdf",
+                oversized_pdf,
+                "application/pdf",
+            )
+        },
+    )
+
+    assert response.status_code == 413
+    assert "maximum size of 10 MB" in response.json()["detail"]
+
+
+def test_upload_rejects_invalid_pdf_content(client: TestClient) -> None:
+    response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "invalid.pdf",
+                b"This is not a PDF",
+                "application/pdf",
+            )
+        },
+    )
+
+    assert response.status_code == 400
+    assert "does not appear to be a valid PDF" in response.json()["detail"]
+
+
+def test_upload_rejects_pdf_without_extractable_text(
+    client: TestClient,
+) -> None:
+    empty_pdf = create_test_pdf(text="")
+
+    response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "empty.pdf",
+                empty_pdf,
+                "application/pdf",
+            )
+        },
+    )
+
+    assert response.status_code == 422
+    assert "No extractable text" in response.json()["detail"]
+
+
+def test_health_endpoint_still_works(client: TestClient) -> None:
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "healthy"}

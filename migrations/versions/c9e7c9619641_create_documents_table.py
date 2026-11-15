@@ -1,15 +1,14 @@
 """create documents table
 
 Revision ID: c9e7c9619641
-Revises: 
+Revises:
 Create Date: 2026-10-26 11:55:27.875538
 
 """
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'c9e7c9619641'
