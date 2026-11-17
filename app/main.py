@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -90,6 +90,38 @@ async def upload_pdf(file: UploadFile = File(...),
         )
 
     temporary_path: Path | None = None
+    document_id: int | None = None
+
+
+
+    def mark_document_failed(error_msg: str) -> None:
+        if document_id is None:
+            return
+
+        try:
+            db.rollback()
+
+            document_record = db.get(Document, document_id)
+
+            if document_record is None:
+                return
+
+            document_record.status = "failed"
+            document_record.error_message = error_msg
+            db.commit()
+
+            logger.warning(
+                "Document ingestion failed: document_id=%s, reason=%s",
+                document_id,
+                error_msg,
+            )
+        except SQLAlchemyError:
+            db.rollback()
+            logger.exception(
+                "Could not persist failed status: document_id=%s",
+                document_id
+            )
+
 
     try:
         with tempfile.NamedTemporaryFile(
@@ -127,12 +159,8 @@ async def upload_pdf(file: UploadFile = File(...),
                 detail="The uploaded file does not appear to be a valid PDF.",
             )
 
-        extracted_text = extract_text_from_pdf(temporary_path)
-        chunks = chunk_text(extracted_text)
 
-        #Generate one embedding for each chunk
-        embeddings = generate_embeddings(chunks)
-
+        #Transaction 1: Register the document permanently.
         document = Document(
             filename=Path(file.filename.replace("\\", "/")).name,
             source_type="pdf",
@@ -140,22 +168,41 @@ async def upload_pdf(file: UploadFile = File(...),
             status="pending"
         )
 
-        try:
-            db.add(document)
-            db.flush()
+        db.add(document)
+        db.commit()
+        db.refresh(document)
 
-            chunk_count = save_document_chunks(
-                db=db,
-                document_id=document.id,
-                chunks=chunks,
-                embeddings=embeddings)
+        document_id = document.id
 
-            document.status = "processed"
-            db.commit()
-            db.refresh(document)
-        except Exception:
-            db.rollback()
-            raise
+        #Persist processing status before starting ingestion.
+        document.status = "processing"
+        db.commit()
+
+
+        # Extract text and generate embeddings.
+        extracted_text = extract_text_from_pdf(temporary_path)
+        chunks = chunk_text(extracted_text)
+        embeddings = generate_embeddings(chunks)
+
+
+        #Transaction 2: Save chunks and mark document processed.
+        document = db.get(Document, document_id)
+
+        if document is None:
+            raise RuntimeError("Document record disappeared during ingestion.")
+
+
+        chunk_count = save_document_chunks(
+            db=db,
+            document_id=document.id,
+            chunks=chunks,
+            embeddings=embeddings
+        )
+
+        document.status = "processed"
+        document.error_message = None
+        db.commit()
+        db.refresh(document)
 
         logger.info(
             "PDF ingested successfully: document_id=%s, filename=%s, "
@@ -177,17 +224,31 @@ async def upload_pdf(file: UploadFile = File(...),
             "chunk_count": chunk_count,
             "text": extracted_text,
         }
-
+    except HTTPException:
+        raise
     except PDFExtractionError as exc:
+        mark_document_failed("PDF extraction failed")
+
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
-
     except SQLAlchemyError as exc:
+        db.rollback()
+        mark_document_failed("Document persistence failed")
+
         logger.exception("Database error while ingesting PDF")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                            detail="Failed to save the uploaded document") from exc
+                            detail="Failed to save the uploaded document.") from exc
+    except Exception as exc:
+        db.rollback()
+        mark_document_failed("Unexpected ingestion failure")
+        logger.exception("Unexpected error while ingesting PDF.")
+
+        raise HTTPException(
+            status_code= status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred during document ingestion."
+        ) from exc
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)

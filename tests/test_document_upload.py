@@ -2,6 +2,7 @@ import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -9,6 +10,7 @@ from app.db.session import Base, get_db
 from app.main import app
 from app.models.document import Document
 from app.models.document_chunk import DocumentChunk
+from app.services.pdf_extractor import PDFExtractionError
 
 TEST_DATABASE_URL = "sqlite://"
 
@@ -110,7 +112,7 @@ def test_upload_valid_pdf_returns_extracted_text_and_saves_metadata(
         assert saved_document.filename == "sample.pdf"
         assert saved_document.source_type == "pdf"
         assert saved_document.status == "processed"
-
+        assert saved_document.error_message is None
         saved_chunks = (
             db.query(DocumentChunk)
             .filter(
@@ -230,3 +232,99 @@ def test_health_endpoint_still_works(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "healthy"}
+
+
+
+def test_upload_marks_document_failed_when_extraction_fails(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_extract_text_from_pdf(path):
+        raise PDFExtractionError("Simulated extraction failure")
+
+    monkeypatch.setattr(
+        "app.main.extract_text_from_pdf",
+        fake_extract_text_from_pdf,
+    )
+
+    response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "failed.pdf",
+                create_test_pdf(),
+                "application/pdf",
+            )
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Simulated extraction failure"
+
+    with TestingSessionLocal() as db:
+        failed_documents = (
+            db.query(Document)
+            .filter(Document.filename == "failed.pdf")
+            .all()
+        )
+
+        assert len(failed_documents) == 1
+        assert failed_documents[0].status == "failed"
+        assert failed_documents[0].error_message == "PDF extraction failed"
+
+def test_upload_marks_document_failed_when_chunk_persistence_fails(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_generate_embeddings(
+        texts: list[str],
+    ) -> list[list[float]]:
+        return [[0.1] * 384 for _ in texts]
+
+    def fake_save_document_chunks(*args, **kwargs):
+        raise SQLAlchemyError("Simulated database failure")
+
+    monkeypatch.setattr(
+        "app.main.generate_embeddings",
+        fake_generate_embeddings,
+    )
+    monkeypatch.setattr(
+        "app.main.save_document_chunks",
+        fake_save_document_chunks,
+    )
+
+    response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "database_failure.pdf",
+                create_test_pdf(),
+                "application/pdf",
+            )
+        },
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Failed to save the uploaded document."
+    )
+
+    with TestingSessionLocal() as db:
+        failed_document = (
+            db.query(Document)
+            .filter(Document.filename == "database_failure.pdf")
+            .one()
+        )
+
+        assert failed_document.status == "failed"
+        assert failed_document.error_message == "Document persistence failed"
+
+        saved_chunks = (
+            db.query(DocumentChunk)
+            .filter(
+                DocumentChunk.document_id == failed_document.id
+            )
+            .all()
+        )
+
+        assert saved_chunks == []
