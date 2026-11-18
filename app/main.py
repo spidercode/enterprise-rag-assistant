@@ -71,7 +71,7 @@ def database_health_check() -> dict[str, str]:
 
 
 @app.post("/documents/upload", tags=["Documents"])
-async def upload_pdf(file: UploadFile = File(...),
+def upload_pdf(file: UploadFile = File(...),
                      db: Session = Depends(get_db)) -> dict:
     """Validate a PDF, extract its text, and return the extracted content."""
 
@@ -134,7 +134,7 @@ async def upload_pdf(file: UploadFile = File(...),
             pdf_header = bytearray()
 
             while True:
-                chunk = await file.read(UPLOAD_CHUNK_SIZE)
+                chunk = file.file.read(UPLOAD_CHUNK_SIZE)
 
                 if not chunk:
                     break
@@ -253,7 +253,7 @@ async def upload_pdf(file: UploadFile = File(...),
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
 
-        await file.close()
+        file.file.close()
 
 @app.post("/search", response_model=SearchResponse, tags=["Search"])
 def search_documents(request: SearchRequest,

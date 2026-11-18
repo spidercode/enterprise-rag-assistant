@@ -1,7 +1,10 @@
+
+from concurrent.futures import ThreadPoolExecutor
+
 import pymupdf
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import URL, create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -45,6 +48,49 @@ def client():
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=test_engine)
 
+
+@pytest.fixture
+def concurrent_client(tmp_path):
+    """Provide a file-backed SQLite database for concurrency tests."""
+
+    database_path = tmp_path / "concurrency.db"
+
+    database_url = URL.create(
+        drivername="sqlite",
+        database=str(database_path),
+    )
+
+    concurrency_engine = create_engine(
+        database_url,
+        connect_args={"check_same_thread": False},
+    )
+
+    ConcurrencySessionLocal = sessionmaker(
+        bind=concurrency_engine,
+        class_=Session,
+        autoflush=False,
+        expire_on_commit=False,
+    )
+
+    Base.metadata.create_all(bind=concurrency_engine)
+
+    def override_get_db():
+        with ConcurrencySessionLocal() as db:
+            yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    with TestClient(app) as test_client:
+        test_client.db_session_factory = ConcurrencySessionLocal
+        yield test_client
+
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=concurrency_engine)
+    from sqlalchemy import inspect
+
+    print("Concurrency DB URL:", concurrency_engine.url)
+    print("Tables created:", inspect(concurrency_engine).get_table_names())
+    concurrency_engine.dispose()
 
 def create_test_pdf(text: str = "Enterprise RAG Assistant") -> bytes:
     """Generate a small PDF in memory for testing."""
@@ -328,3 +374,182 @@ def test_upload_marks_document_failed_when_chunk_persistence_fails(
         )
 
         assert saved_chunks == []
+
+def test_concurrent_uploads_are_independent(
+        concurrent_client: TestClient,
+        monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_generate_embedding(texts: list[str]) -> list[list[float]]:
+        return [[0.1] * 384 for _ in texts]
+
+    monkeypatch.setattr("app.main.generate_embeddings", fake_generate_embedding)
+
+    upload_data = [
+        ("document_a.pdf", "Content for document A"),
+        ("document_b.pdf", "Content for document B"),
+        ("document_c.pdf", "Content for document C"),
+    ]
+
+
+    def upload_document(item: tuple[str, str]) -> dict:
+        filename, text = item
+
+        response = concurrent_client.post(
+            "/documents/upload",
+            files={
+                "file": (
+                    filename,
+                    create_test_pdf(text),
+                    "application/pdf"
+                )
+            },
+        )
+
+        assert response.status_code == 200
+        return response.json()
+
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        responses = list(executor.map(upload_document, upload_data))
+
+    document_ids = [response["document_id"] for response in responses]
+
+    # Every upload should receive a unique document ID.
+    assert len(document_ids) == 3
+    assert len(set(document_ids)) == 3
+
+    # All uploads should complete successfully.
+    assert all(response["status"] == "processed" for response in responses)
+
+    with concurrent_client.db_session_factory() as db:
+        for response in responses:
+            document = db.get(Document, response["document_id"])
+
+            assert document is not None
+            assert document.status == "processed"
+            assert document.error_message is None
+
+            chunks = (
+                db.query(DocumentChunk)
+                .filter(
+                    DocumentChunk.document_id == document.id
+                )
+                .order_by(DocumentChunk.chunk_index)
+                .all()
+            )
+
+            assert len(chunks) == response["chunk_count"]
+            assert len(chunks) >= 1
+
+            assert all(
+                chunk.document_id == document.id
+                for chunk in chunks
+            )
+
+
+def test_concurrent_upload_failure_does_not_affect_other_documents(
+    concurrent_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.chunk_persistence import save_document_chunks as original_save
+
+    def fake_generate_embeddings(
+        texts: list[str],
+    ) -> list[list[float]]:
+        return [[0.1] * 384 for _ in texts]
+
+    def controlled_save_document_chunks(
+        db: Session,
+        document_id: int,
+        chunks: list[str],
+        embeddings: list[list[float]],
+    ) -> int:
+        document = db.get(Document, document_id)
+
+        if document is not None and document.filename == "document_b.pdf":
+            raise SQLAlchemyError("Simulated persistence failure")
+
+        return original_save(
+            db=db,
+            document_id=document_id,
+            chunks=chunks,
+            embeddings=embeddings,
+        )
+
+    monkeypatch.setattr(
+        "app.main.generate_embeddings",
+        fake_generate_embeddings,
+    )
+
+    monkeypatch.setattr(
+        "app.main.save_document_chunks",
+        controlled_save_document_chunks,
+    )
+
+    upload_data = [
+        ("document_a.pdf", "Content for document A"),
+        ("document_b.pdf", "Content for document B"),
+        ("document_c.pdf", "Content for document C"),
+    ]
+
+    def upload_document(item: tuple[str, str]) -> tuple[str, int]:
+        filename, text = item
+
+        response = concurrent_client.post(
+            "/documents/upload",
+            files={
+                "file": (
+                    filename,
+                    create_test_pdf(text),
+                    "application/pdf",
+                )
+            },
+        )
+
+        return filename, response.status_code
+
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        responses = list(executor.map(upload_document, upload_data))
+
+    response_by_filename = dict(responses)
+
+    assert response_by_filename["document_a.pdf"] == 200
+    assert response_by_filename["document_b.pdf"] == 500
+    assert response_by_filename["document_c.pdf"] == 200
+
+    with concurrent_client.db_session_factory() as db:
+        for filename in ("document_a.pdf", "document_c.pdf"):
+            document = (
+                db.query(Document)
+                .filter(Document.filename == filename)
+                .one()
+            )
+
+            assert document.status == "processed"
+            assert document.error_message is None
+
+            chunks = (
+                db.query(DocumentChunk)
+                .filter(DocumentChunk.document_id == document.id)
+                .all()
+            )
+
+            assert len(chunks) >= 1
+
+        failed_document = (
+            db.query(Document)
+            .filter(Document.filename == "document_b.pdf")
+            .one()
+        )
+
+        assert failed_document.status == "failed"
+        assert failed_document.error_message == "Document persistence failed"
+
+        failed_chunks = (
+            db.query(DocumentChunk)
+            .filter(
+                DocumentChunk.document_id == failed_document.id
+            )
+            .all()
+        )
+
+        assert failed_chunks == []
