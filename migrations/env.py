@@ -1,3 +1,4 @@
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -18,9 +19,15 @@ if config.config_file_name is not None:
 # Load the database URL from application settings.
 # Do not hardcode database credentials in alembic.ini.
 settings = get_settings()
+
+database_url = os.getenv(
+    "ALEMBIC_DATABASE_URL",
+    settings.database_url,
+)
+
 config.set_main_option(
     "sqlalchemy.url",
-    settings.database_url.replace("%", "%%"),
+    database_url.replace("%", "%%"),
 )
 
 # SQLAlchemy metadata used for autogenerating migrations.

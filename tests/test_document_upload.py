@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import get_settings
 from app.db.session import Base, get_db
 from app.main import app
 from app.models.document import Document
@@ -90,6 +91,48 @@ def concurrent_client(tmp_path):
     print("Concurrency DB URL:", concurrency_engine.url)
     print("Tables created:", inspect(concurrency_engine).get_table_names())
     concurrency_engine.dispose()
+
+
+@pytest.fixture
+def postgres_concurrent_client():
+    """Provide an isolated PostgreSQL database for concurrency tests."""
+
+    settings = get_settings()
+
+    database_url = URL.create(
+        drivername="postgresql+psycopg",
+        username=settings.database_user,
+        password=settings.database_password,
+        host=settings.database_host,
+        port=settings.database_port,
+        database="enterprise_rag_test",
+    )
+
+    postgres_engine = create_engine(
+        database_url,
+        pool_pre_ping=True,
+    )
+
+    PostgresSessionLocal = sessionmaker(
+        bind=postgres_engine,
+        class_=Session,
+        autoflush=False,
+        expire_on_commit=False,
+    )
+
+    def override_get_db():
+        with PostgresSessionLocal() as db:
+            yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    try:
+        with TestClient(app) as test_client:
+            test_client.db_session_factory = PostgresSessionLocal
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        postgres_engine.dispose()
 
 
 def create_test_pdf(text: str = "Enterprise RAG Assistant") -> bytes:
@@ -634,3 +677,94 @@ def test_concurrent_duplicate_uploads(
         assert len(documents) == 1
         assert documents[0].status == "processed"
         assert documents[0].content_hash is not None
+
+
+def test_postgres_concurrent_duplicate_uploads(
+    postgres_concurrent_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    pdf_bytes = create_test_pdf("PostgreSQL concurrent duplicate test")
+    barrier = Barrier(2)
+
+    def fake_generate_embeddings(
+        texts: list[str],
+    ) -> list[list[float]]:
+        return [[0.1] * 384 for _ in texts]
+
+    monkeypatch.setattr(
+        "app.main.generate_embeddings",
+        fake_generate_embeddings,
+    )
+
+    def upload_document(filename: str) -> tuple[int, dict]:
+        barrier.wait(timeout=10)
+
+        response = postgres_concurrent_client.post(
+            "/documents/upload",
+            files={
+                "file": (
+                    filename,
+                    pdf_bytes,
+                    "application/pdf",
+                )
+            },
+        )
+
+        return response.status_code, response.json()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(
+            executor.map(
+                upload_document,
+                ["postgres_a.pdf", "postgres_b.pdf"],
+            )
+        )
+
+    statuses = sorted(status for status, _ in results)
+
+    assert statuses == [200, 409]
+
+    successful_response = next(body for status, body in results if status == 200)
+
+    conflict_response = next(body for status, body in results if status == 409)
+
+    assert (
+        conflict_response["detail"]["existing_document_id"]
+        == successful_response["document_id"]
+    )
+
+    # Verify PostgreSQL contains exactly one document.
+    document_id = successful_response["document_id"]
+
+    try:
+        with postgres_concurrent_client.db_session_factory() as db:
+            documents = db.query(Document).all()
+
+            assert len(documents) == 1
+
+            document = documents[0]
+
+            assert document.id == document_id
+            assert document.status == "processed"
+            assert document.content_hash is not None
+
+            chunks = (
+                db.query(DocumentChunk)
+                .filter(DocumentChunk.document_id == document.id)
+                .all()
+            )
+
+            assert len(chunks) == successful_response["chunk_count"]
+            assert len(chunks) >= 1
+
+    finally:
+        # Remove only the document created by this test.
+        with postgres_concurrent_client.db_session_factory() as db:
+            document = db.get(Document, document_id)
+
+            if document is not None:
+                db.delete(document)
+                db.commit()
