@@ -1,4 +1,3 @@
-
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -41,9 +40,7 @@ def test_generate_answer_returns_llm_response(mock_openai):
         context="Employees must change their passwords every 90 days.",
     )
 
-    assert answer == (
-        "Employees must change their passwords every 90 days."
-    )
+    assert answer == ("Employees must change their passwords every 90 days.")
 
 
 def test_generate_answer_calls_responses_api(mock_openai):
@@ -82,9 +79,7 @@ def test_generate_answer_rejects_invalid_output_limit(invalid_limit):
 
 
 def test_generate_answer_rejects_empty_llm_response(mock_openai):
-    mock_openai.responses.create.return_value = SimpleNamespace(
-        output_text=""
-    )
+    mock_openai.responses.create.return_value = SimpleNamespace(output_text="")
 
     with pytest.raises(LLMServiceError, match="empty response"):
         generate_answer(
@@ -92,10 +87,9 @@ def test_generate_answer_rejects_empty_llm_response(mock_openai):
             context="Some document context",
         )
 
+
 def test_generate_answer_handles_openai_api_error(mock_openai):
-    mock_openai.responses.create.side_effect = OpenAIError(
-        "Simulated API failure"
-    )
+    mock_openai.responses.create.side_effect = OpenAIError("Simulated API failure")
 
     with pytest.raises(LLMServiceError, match="OpenAI request failed"):
         generate_answer(

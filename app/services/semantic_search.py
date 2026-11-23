@@ -6,10 +6,8 @@ from app.models.document_chunk import DocumentChunk
 
 
 def search_similar_chunks(
-        db: Session,
-        query_embedding: list[float],
-        limit: int = 5) -> list[dict]:
-
+    db: Session, query_embedding: list[float], limit: int = 5
+) -> list[dict]:
     """
     Retrieve document chunks ranked by cosine similarity.
 
@@ -40,12 +38,9 @@ def search_similar_chunks(
             DocumentChunk.chunk_index,
             DocumentChunk.content,
             Document.filename,
-            distance.label("cosine_distance")
+            distance.label("cosine_distance"),
         )
-        .join(
-            Document,
-            Document.id == DocumentChunk.document_id
-        )
+        .join(Document, Document.id == DocumentChunk.document_id)
         .where(DocumentChunk.embedding.is_not(None))
         .order_by(distance)
         .limit(limit)
@@ -60,7 +55,7 @@ def search_similar_chunks(
             "chunk_index": result["chunk_index"],
             "content": result["content"],
             "filename": result["filename"],
-            "similarity_score": 1 - result["cosine_distance"]
+            "similarity_score": 1 - result["cosine_distance"],
         }
         for result in results
     ]

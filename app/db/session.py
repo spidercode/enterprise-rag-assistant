@@ -9,19 +9,19 @@ settings = get_settings()
 
 engine = create_engine(settings.database_url, pool_pre_ping=True)
 
-SessionLocal = sessionmaker(bind=engine, 
-                            class_=Session, 
-                            autoflush=False, 
-                            expire_on_commit=False)
+SessionLocal = sessionmaker(
+    bind=engine, class_=Session, autoflush=False, expire_on_commit=False
+)
+
 
 class Base(DeclarativeBase):
     pass
 
+
 def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
 
-    try: 
+    try:
         yield db
-    finally: 
+    finally:
         db.close()
-

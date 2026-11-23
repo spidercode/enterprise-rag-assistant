@@ -11,6 +11,7 @@ from app.services.chunk_persistence import save_document_chunks
 
 TEST_EMBEDDINGS = [0.0] * 384
 
+
 @pytest.fixture
 def db_session():
     engine = create_engine(
@@ -42,10 +43,10 @@ def document(db_session):
         source_type="pdf",
         source_uri=None,
         status="processed",
+        content_hash=("a" * 64),
     )
     db_session.add(document)
     db_session.commit()
-    db_session.refresh(document)
     return document
 
 
@@ -57,10 +58,7 @@ def test_save_document_chunks_persists_chunks(db_session, document):
     ]
 
     saved_count = save_document_chunks(
-        db_session,
-        document.id,
-        chunks,
-        [TEST_EMBEDDINGS.copy() for _ in chunks]
+        db_session, document.id, chunks, [TEST_EMBEDDINGS.copy() for _ in chunks]
     )
 
     saved_chunks = (
@@ -117,7 +115,6 @@ def test_save_document_chunks_rolls_back_on_database_error(
     document,
 ):
 
-
     existing_chunk = DocumentChunk(
         document_id=document.id,
         chunk_index=0,
@@ -134,21 +131,20 @@ def test_save_document_chunks_rolls_back_on_database_error(
                 db_session,
                 document_id,
                 ["New chunk zero", "New chunk one"],
-                [TEST_EMBEDDINGS.copy(), TEST_EMBEDDINGS.copy()]
+                [TEST_EMBEDDINGS.copy(), TEST_EMBEDDINGS.copy()],
             )
     finally:
         # The caller owns the transaction and must roll it back.
         db_session.rollback()
 
     remaining_chunks = db_session.scalars(
-        select(DocumentChunk).where(
-            DocumentChunk.document_id == document_id
-        )
+        select(DocumentChunk).where(DocumentChunk.document_id == document_id)
     ).all()
 
     # The original record remains; neither new record was committed.
     assert len(remaining_chunks) == 1
     assert remaining_chunks[0].content == "Already stored"
+
 
 def test_save_document_chunks_rejects_mismatched_embeddings(
     db_session,
@@ -164,6 +160,7 @@ def test_save_document_chunks_rejects_mismatched_embeddings(
             chunks,
             embeddings,
         )
+
 
 def test_save_document_chunks_rejects_invalid_embedding_dimension(
     db_session,

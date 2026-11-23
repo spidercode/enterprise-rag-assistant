@@ -47,11 +47,12 @@ def test_get_embedding_model_reuses_cached_instance():
 
     assert first_model is second_model
 
+
 def test_generate_embeddings_returns_one_vector_per_text(embedding_model):
     texts = [
         "Employees must change their passwords every 90 days.",
         "Staff must update their passwords every three months.",
-        "The weather is sunny today."
+        "The weather is sunny today.",
     ]
 
     embeddings = generate_embeddings(texts)
@@ -59,9 +60,7 @@ def test_generate_embeddings_returns_one_vector_per_text(embedding_model):
     assert len(embeddings) == len(texts)
     assert all(len(embedding) == EMBEDDING_DIMENSION for embedding in embeddings)
     assert all(
-        isinstance(value, float)
-        for embedding in embeddings
-        for value in embedding
+        isinstance(value, float) for embedding in embeddings for value in embedding
     )
 
 
@@ -86,10 +85,7 @@ def test_generate_embeddings_rejects_empty_strings():
 
 def test_generate_embeddings_returns_normalized_vectors(embedding_model):
     embeddings = generate_embeddings(
-        [
-            "Employees must change their passwords.",
-            "The weather is sunny today."
-        ]
+        ["Employees must change their passwords.", "The weather is sunny today."]
     )
 
     for embedding in embeddings:

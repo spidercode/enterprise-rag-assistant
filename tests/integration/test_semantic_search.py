@@ -22,11 +22,13 @@ def sample_documents(db_session):
             filename="password-policy.pdf",
             source_type="pdf",
             status="processed",
+            content_hash="a" * 64,
         ),
         Document(
             filename="weather-report.pdf",
             source_type="pdf",
             status="processed",
+            content_hash="b" * 64,
         ),
     ]
 
@@ -61,15 +63,11 @@ def sample_documents(db_session):
 
     db_session.execute(
         delete(DocumentChunk).where(
-            DocumentChunk.document_id.in_(
-                [document.id for document in documents]
-            )
+            DocumentChunk.document_id.in_([document.id for document in documents])
         )
     )
     db_session.execute(
-        delete(Document).where(
-            Document.id.in_([document.id for document in documents])
-        )
+        delete(Document).where(Document.id.in_([document.id for document in documents]))
     )
     db_session.commit()
 
@@ -88,15 +86,11 @@ def test_search_returns_most_similar_chunks_first(
 
     assert len(results) == 3
 
-    assert results[0]["content"] == (
-        "Employees must change passwords every 90 days."
-    )
+    assert results[0]["content"] == ("Employees must change passwords every 90 days.")
     assert results[0]["filename"] == "password-policy.pdf"
     assert results[0]["similarity_score"] == pytest.approx(1.0)
 
-    assert results[1]["content"] == (
-        "Passwords must contain at least 12 characters."
-    )
+    assert results[1]["content"] == ("Passwords must contain at least 12 characters.")
 
     assert results[0]["similarity_score"] > results[1]["similarity_score"]
     assert results[1]["similarity_score"] > results[2]["similarity_score"]

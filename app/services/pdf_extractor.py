@@ -7,7 +7,7 @@ class PDFExtractionError(Exception):
     """Raised when text cannot be extracted from a PDF."""
 
 
-def extract_text_from_pdf(file_path: str|Path):
+def extract_text_from_pdf(file_path: str | Path):
 
     if not file_path:
         raise PDFExtractionError("File Path cannot be empty.")
@@ -33,10 +33,10 @@ def extract_text_from_pdf(file_path: str|Path):
     except Exception as exc:
         raise PDFExtractionError("Failed to extract text from the PDF.") from exc
 
-
     extracted_text = "\n\n".join(pages).strip()
     if not extracted_text:
-        raise PDFExtractionError("No extractable text was found. " \
-        "The PDF may contain scanned images.")
+        raise PDFExtractionError(
+            "No extractable text was found. The PDF may contain scanned images."
+        )
 
     return extracted_text

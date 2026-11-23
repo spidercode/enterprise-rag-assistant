@@ -15,7 +15,8 @@ def test_settings_use_expected_defaults() -> None:
 
 
 def test_settings_can_be_overridden_by_environment(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("APP_ENVIRONMENT", "test")
     settings = Settings(_env_file=None)
     assert settings.app_environment == "test"

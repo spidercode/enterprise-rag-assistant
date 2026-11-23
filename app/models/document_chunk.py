@@ -20,19 +20,17 @@ class DocumentChunk(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True, nullable=False)
     document_id: Mapped[int] = mapped_column(
-        ForeignKey("documents.id",  ondelete="CASCADE"),
-        nullable=False,
-        index=True)
+        ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
 
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
 
     content: Mapped[str] = mapped_column(Text, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        server_default=func.now())
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
-    document: Mapped["Document"] = relationship(back_populates="chunks") # noqa: F821
+    document: Mapped["Document"] = relationship(back_populates="chunks")  # noqa: F821
 
     embedding: Mapped[list[float] | None] = mapped_column(Vector(384), nullable=True)

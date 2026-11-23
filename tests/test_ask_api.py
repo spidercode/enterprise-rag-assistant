@@ -1,4 +1,3 @@
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -146,8 +145,7 @@ def test_ask_returns_answer_without_sources(
         "app.main.generate_rag_answer",
         lambda db, question, top_k: {
             "answer": (
-                "I couldn't find relevant information "
-                "in the provided documents."
+                "I couldn't find relevant information in the provided documents."
             ),
             "sources": [],
         },
@@ -226,9 +224,7 @@ def test_ask_handles_database_errors(
     )
 
     assert response.status_code == 500
-    assert response.json()["detail"] == (
-        "Failed to retrieve document information."
-    )
+    assert response.json()["detail"] == ("Failed to retrieve document information.")
 
 
 def test_ask_handles_llm_service_errors(

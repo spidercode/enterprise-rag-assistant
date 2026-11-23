@@ -3,19 +3,18 @@ from sqlalchemy.orm import Session
 from app.models.document_chunk import DocumentChunk
 
 
-def save_document_chunks(db: Session,
-                         document_id: int,
-                         chunks: list[str],
-                         embeddings: list[list[float]]) -> int:
+def save_document_chunks(
+    db: Session, document_id: int, chunks: list[str], embeddings: list[list[float]]
+) -> int:
     """
-        Save chunks along with index into Document_Chunks
+    Save chunks along with index into Document_Chunks
 
-        Reuturns:
-             number of chunks saved
+    Reuturns:
+         number of chunks saved
 
-        Raises:
-            ValueError: If the document ID or chunk content is invalid.
-            SQLAlchemyError: If the database operation fails.
+    Raises:
+        ValueError: If the document ID or chunk content is invalid.
+        SQLAlchemyError: If the database operation fails.
     """
 
     if isinstance(document_id, bool) or not isinstance(document_id, int):
@@ -29,7 +28,6 @@ def save_document_chunks(db: Session,
 
     if any(not isinstance(chunk, str) or not chunk.strip() for chunk in chunks):
         raise ValueError("Every chunk must be a non empty string")
-
 
     if not isinstance(embeddings, list):
         raise ValueError("embedding must be a list")
@@ -49,10 +47,10 @@ def save_document_chunks(db: Session,
             document_id=document_id,
             chunk_index=index,
             content=chunk,
-            embedding=embedding
-            ) for index, (chunk, embedding) in enumerate(zip(chunks, embeddings))
+            embedding=embedding,
+        )
+        for index, (chunk, embedding) in enumerate(zip(chunks, embeddings))
     ]
-
 
     db.add_all(chunk_records)
     db.flush()

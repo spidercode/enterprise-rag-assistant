@@ -12,6 +12,7 @@ def get_embedding_model() -> SentenceTransformer:
     """Load the embedding model once and reuse it"""
     return SentenceTransformer(MODEL_NAME, device="cpu")
 
+
 def generate_embedding(text: str) -> list[float]:
     if not isinstance(text, str):
         raise TypeError("text must be a string")
@@ -23,8 +24,7 @@ def generate_embedding(text: str) -> list[float]:
 
     embedding = model.encode(text, convert_to_numpy=True, normalize_embeddings=True)
 
-
-    if embedding.shape != (EMBEDDING_DIMENSION, ):
+    if embedding.shape != (EMBEDDING_DIMENSION,):
         raise ValueError(
             f"Expected {EMBEDDING_DIMENSION} embedding dimensions, "
             f"received {embedding.shape}"
@@ -40,7 +40,7 @@ def generate_embeddings(texts: list[str]) -> list[list[float]]:
     if not isinstance(texts, list):
         raise TypeError("texts must be a list of strings")
 
-    if not  all(isinstance(text, str) for text in texts):
+    if not all(isinstance(text, str) for text in texts):
         raise ValueError("every item in texts must be a string")
 
     if any(not text.strip() for text in texts):
@@ -51,11 +51,13 @@ def generate_embeddings(texts: list[str]) -> list[list[float]]:
 
     model = get_embedding_model()
 
-    embeddings = model.encode(texts, batch_size=32,
-                              convert_to_numpy=True,
-                              normalize_embeddings=True,
-                              show_progress_bar=False)
-
+    embeddings = model.encode(
+        texts,
+        batch_size=32,
+        convert_to_numpy=True,
+        normalize_embeddings=True,
+        show_progress_bar=False,
+    )
 
     if embeddings.shape != (len(texts), EMBEDDING_DIMENSION):
         raise ValueError(

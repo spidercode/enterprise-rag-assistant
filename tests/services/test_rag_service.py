@@ -1,4 +1,3 @@
-
 from unittest.mock import MagicMock
 
 import pytest
@@ -32,9 +31,7 @@ def mock_rag_dependencies(monkeypatch):
     mock_search = MagicMock(return_value=mock_chunks)
 
     mock_llm = MagicMock(
-        return_value=(
-            "Employees must change their passwords every 90 days."
-        )
+        return_value=("Employees must change their passwords every 90 days.")
     )
 
     monkeypatch.setattr(
@@ -74,9 +71,7 @@ def test_generate_rag_answer_returns_answer_and_sources(
         top_k=5,
     )
 
-    assert result["answer"] == (
-        "Employees must change their passwords every 90 days."
-    )
+    assert result["answer"] == ("Employees must change their passwords every 90 days.")
 
     assert len(result["sources"]) == 2
 
@@ -111,9 +106,7 @@ def test_generate_rag_answer_calls_services_in_correct_order(
 
     mock_rag_dependencies["llm"].assert_called_once()
 
-    llm_context = (
-        mock_rag_dependencies["llm"].call_args.kwargs["context"]
-    )
+    llm_context = mock_rag_dependencies["llm"].call_args.kwargs["context"]
 
     assert "[Source 1]" in llm_context
     assert "security-policy.pdf" in llm_context

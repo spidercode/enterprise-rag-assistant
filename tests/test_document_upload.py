@@ -1,4 +1,3 @@
-
 from concurrent.futures import ThreadPoolExecutor
 
 import pymupdf
@@ -92,6 +91,7 @@ def concurrent_client(tmp_path):
     print("Tables created:", inspect(concurrency_engine).get_table_names())
     concurrency_engine.dispose()
 
+
 def create_test_pdf(text: str = "Enterprise RAG Assistant") -> bytes:
     """Generate a small PDF in memory for testing."""
     document = pymupdf.open()
@@ -118,10 +118,7 @@ def test_upload_valid_pdf_returns_extracted_text_and_saves_metadata(
     ) -> list[list[float]]:
         generated_texts.extend(texts)
 
-        return [
-            [float(index + 1)] * 384
-            for index, _ in enumerate(texts)
-        ]
+        return [[float(index + 1)] * 384 for index, _ in enumerate(texts)]
 
     monkeypatch.setattr(
         "app.main.generate_embeddings",
@@ -161,9 +158,7 @@ def test_upload_valid_pdf_returns_extracted_text_and_saves_metadata(
         assert saved_document.error_message is None
         saved_chunks = (
             db.query(DocumentChunk)
-            .filter(
-                DocumentChunk.document_id == data["document_id"]
-            )
+            .filter(DocumentChunk.document_id == data["document_id"])
             .order_by(DocumentChunk.chunk_index)
             .all()
         )
@@ -172,10 +167,7 @@ def test_upload_valid_pdf_returns_extracted_text_and_saves_metadata(
         assert [chunk.chunk_index for chunk in saved_chunks] == list(
             range(data["chunk_count"])
         )
-        assert all(
-            chunk.document_id == data["document_id"]
-            for chunk in saved_chunks
-        )
+        assert all(chunk.document_id == data["document_id"] for chunk in saved_chunks)
         assert all(chunk.content.strip() for chunk in saved_chunks)
 
         # Verify that every chunk has its corresponding embedding.
@@ -186,6 +178,7 @@ def test_upload_valid_pdf_returns_extracted_text_and_saves_metadata(
             assert saved_chunk.embedding is not None
             assert len(saved_chunk.embedding) == 384
             assert saved_chunk.embedding == [float(index + 1)] * 384
+
 
 def test_upload_rejects_non_pdf_filename(client: TestClient) -> None:
     response = client.post(
@@ -280,7 +273,6 @@ def test_health_endpoint_still_works(client: TestClient) -> None:
     assert response.json() == {"status": "healthy"}
 
 
-
 def test_upload_marks_document_failed_when_extraction_fails(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -309,14 +301,13 @@ def test_upload_marks_document_failed_when_extraction_fails(
 
     with TestingSessionLocal() as db:
         failed_documents = (
-            db.query(Document)
-            .filter(Document.filename == "failed.pdf")
-            .all()
+            db.query(Document).filter(Document.filename == "failed.pdf").all()
         )
 
         assert len(failed_documents) == 1
         assert failed_documents[0].status == "failed"
         assert failed_documents[0].error_message == "PDF extraction failed"
+
 
 def test_upload_marks_document_failed_when_chunk_persistence_fails(
     client: TestClient,
@@ -351,15 +342,11 @@ def test_upload_marks_document_failed_when_chunk_persistence_fails(
     )
 
     assert response.status_code == 500
-    assert response.json()["detail"] == (
-        "Failed to save the uploaded document."
-    )
+    assert response.json()["detail"] == ("Failed to save the uploaded document.")
 
     with TestingSessionLocal() as db:
         failed_document = (
-            db.query(Document)
-            .filter(Document.filename == "database_failure.pdf")
-            .one()
+            db.query(Document).filter(Document.filename == "database_failure.pdf").one()
         )
 
         assert failed_document.status == "failed"
@@ -367,17 +354,15 @@ def test_upload_marks_document_failed_when_chunk_persistence_fails(
 
         saved_chunks = (
             db.query(DocumentChunk)
-            .filter(
-                DocumentChunk.document_id == failed_document.id
-            )
+            .filter(DocumentChunk.document_id == failed_document.id)
             .all()
         )
 
         assert saved_chunks == []
 
+
 def test_concurrent_uploads_are_independent(
-        concurrent_client: TestClient,
-        monkeypatch: pytest.MonkeyPatch
+    concurrent_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fake_generate_embedding(texts: list[str]) -> list[list[float]]:
         return [[0.1] * 384 for _ in texts]
@@ -390,19 +375,12 @@ def test_concurrent_uploads_are_independent(
         ("document_c.pdf", "Content for document C"),
     ]
 
-
     def upload_document(item: tuple[str, str]) -> dict:
         filename, text = item
 
         response = concurrent_client.post(
             "/documents/upload",
-            files={
-                "file": (
-                    filename,
-                    create_test_pdf(text),
-                    "application/pdf"
-                )
-            },
+            files={"file": (filename, create_test_pdf(text), "application/pdf")},
         )
 
         assert response.status_code == 200
@@ -430,9 +408,7 @@ def test_concurrent_uploads_are_independent(
 
             chunks = (
                 db.query(DocumentChunk)
-                .filter(
-                    DocumentChunk.document_id == document.id
-                )
+                .filter(DocumentChunk.document_id == document.id)
                 .order_by(DocumentChunk.chunk_index)
                 .all()
             )
@@ -440,10 +416,7 @@ def test_concurrent_uploads_are_independent(
             assert len(chunks) == response["chunk_count"]
             assert len(chunks) >= 1
 
-            assert all(
-                chunk.document_id == document.id
-                for chunk in chunks
-            )
+            assert all(chunk.document_id == document.id for chunk in chunks)
 
 
 def test_concurrent_upload_failure_does_not_affect_other_documents(
@@ -518,11 +491,7 @@ def test_concurrent_upload_failure_does_not_affect_other_documents(
 
     with concurrent_client.db_session_factory() as db:
         for filename in ("document_a.pdf", "document_c.pdf"):
-            document = (
-                db.query(Document)
-                .filter(Document.filename == filename)
-                .one()
-            )
+            document = db.query(Document).filter(Document.filename == filename).one()
 
             assert document.status == "processed"
             assert document.error_message is None
@@ -536,9 +505,7 @@ def test_concurrent_upload_failure_does_not_affect_other_documents(
             assert len(chunks) >= 1
 
         failed_document = (
-            db.query(Document)
-            .filter(Document.filename == "document_b.pdf")
-            .one()
+            db.query(Document).filter(Document.filename == "document_b.pdf").one()
         )
 
         assert failed_document.status == "failed"
@@ -546,10 +513,124 @@ def test_concurrent_upload_failure_does_not_affect_other_documents(
 
         failed_chunks = (
             db.query(DocumentChunk)
-            .filter(
-                DocumentChunk.document_id == failed_document.id
-            )
+            .filter(DocumentChunk.document_id == failed_document.id)
             .all()
         )
 
         assert failed_chunks == []
+
+
+def test_upload_rejects_duplicate_document(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pdf_bytes = create_test_pdf("Enterprise RAG Assistant")
+
+    def fake_generate_embeddings(
+        texts: list[str],
+    ) -> list[list[float]]:
+        return [[float(index + 1)] * 384 for index, _ in enumerate(texts)]
+
+    monkeypatch.setattr(
+        "app.main.generate_embeddings",
+        fake_generate_embeddings,
+    )
+
+    first_response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "first.pdf",
+                pdf_bytes,
+                "application/pdf",
+            )
+        },
+    )
+
+    assert first_response.status_code == 200
+
+    second_response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "second.pdf",
+                pdf_bytes,
+                "application/pdf",
+            )
+        },
+    )
+
+    assert second_response.status_code == 409
+    assert (
+        second_response.json()["detail"]["message"]
+        == "This document has already been uploaded."
+    )
+    assert (
+        second_response.json()["detail"]["existing_document_id"]
+        == first_response.json()["document_id"]
+    )
+
+
+def test_concurrent_duplicate_uploads(
+    concurrent_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    pdf_bytes = create_test_pdf("Identical enterprise document")
+    barrier = Barrier(2)
+
+    def fake_generate_embeddings(
+        texts: list[str],
+    ) -> list[list[float]]:
+        return [[0.1] * 384 for _ in texts]
+
+    monkeypatch.setattr(
+        "app.main.generate_embeddings",
+        fake_generate_embeddings,
+    )
+
+    def upload_document(filename: str) -> tuple[int, dict]:
+        barrier.wait()
+
+        response = concurrent_client.post(
+            "/documents/upload",
+            files={
+                "file": (
+                    filename,
+                    pdf_bytes,
+                    "application/pdf",
+                )
+            },
+        )
+
+        return response.status_code, response.json()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(
+            executor.map(
+                upload_document,
+                ["document_a.pdf", "document_b.pdf"],
+            )
+        )
+
+    statuses = sorted(status for status, _ in results)
+
+    assert statuses == [200, 409]
+
+    successful_response = next(body for status, body in results if status == 200)
+
+    conflict_response = next(body for status, body in results if status == 409)
+
+    assert (
+        conflict_response["detail"]["existing_document_id"]
+        == successful_response["document_id"]
+    )
+
+    with concurrent_client.db_session_factory() as db:
+        documents = db.query(Document).all()
+
+        assert len(documents) == 1
+        assert documents[0].status == "processed"
+        assert documents[0].content_hash is not None
