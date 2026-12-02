@@ -1,0 +1,87 @@
+
+[
+  {
+    "id": "Q01",
+    "question": "What is an ESG document?",
+    "expected_answer": "An ESG document is a formal record, policy, or report that tracks and communicates an organization's sustainability practices, societal impacts, and ethical governance standards.",
+    "relevant_chunk_ids": [33],
+    "should_answer": true
+  },
+  {
+    "id": "Q02",
+    "question": "What information is included in a climate transition plan?",
+    "expected_answer": "Climate transition plans are strategic roadmaps detailing greenhouse gas emission reduction targets and net-zero milestones.",
+    "relevant_chunk_ids": [33],
+    "should_answer": true
+  },
+  {
+    "id": "Q03",
+    "question": "What does a carbon footprint baseline measure?",
+    "expected_answer": "Carbon footprint baselines are inventories measuring Scope 1, Scope 2, and Scope 3 emissions.",
+    "relevant_chunk_ids": [33],
+    "should_answer": true
+  },
+  {
+    "id": "Q04",
+    "question": "What are examples of social ESG documents?",
+    "expected_answer": "Examples include human rights and labor policies, DEI metrics, supply chain standards, and occupational health and safety records.",
+    "relevant_chunk_ids": [33, 34],
+    "should_answer": true
+  },
+  {
+    "id": "Q05",
+    "question": "What are examples of governance ESG documents?",
+    "expected_answer": "Examples include ethics and anti-corruption policies, board and executive oversight documents, risk and tax transparency documents, data privacy policies, and cybersecurity governance disclosures.",
+    "relevant_chunk_ids": [34],
+    "should_answer": true
+  },
+  {
+    "id": "Q06",
+    "question": "What is the primary focus of GRI?",
+    "expected_answer": "GRI focuses on broad economic, environmental, and social impacts on external stakeholders.",
+    "relevant_chunk_ids": [34, 35],
+    "should_answer": true
+  },
+  {
+    "id": "Q07",
+    "question": "What is the primary focus of SASB?",
+    "expected_answer": "SASB focuses on industry-specific, financially material sustainability risks and opportunities.",
+    "relevant_chunk_ids": [35],
+    "should_answer": true
+  },
+  {
+    "id": "Q08",
+    "question": "What types of documents are required for Emergency Solutions Grants?",
+    "expected_answer": "Required documents include client intake forms, homelessness verification records, habitability inspection checklists, and IDIS/Sage CAPER compliance reports.",
+    "relevant_chunk_ids": [35, 36],
+    "should_answer": true
+  },
+  {
+    "id": "Q09",
+    "question": "Explain the differences between Environmental, Social, and Governance documents, with examples of each.",
+    "expected_answer": "Environmental documents address climate, emissions, resource usage, waste, and biodiversity. Social documents address human rights, labor, diversity, inclusion, supplier standards, and workplace safety. Governance documents address ethics, anti-corruption, board oversight, executive remuneration, risk, tax transparency, privacy, and cybersecurity.",
+    "relevant_chunk_ids": [33, 34],
+    "should_answer": true
+  },
+  {
+    "id": "Q10",
+    "question": "Compare GRI, SASB, ISSB, and CDP based on their primary focus.",
+    "expected_answer": "GRI covers broad stakeholder impacts; SASB covers industry-specific financially material sustainability risks and opportunities; ISSB provides an investor-focused global baseline for sustainability and climate disclosures; CDP collects environmental performance data covering climate change, water, and forests.",
+    "relevant_chunk_ids": [35],
+    "should_answer": true
+  },
+  {
+    "id": "Q11",
+    "question": "What year did the organization achieve its net-zero emissions target?",
+    "expected_answer": null,
+    "relevant_chunk_ids": [],
+    "should_answer": false
+  },
+  {
+    "id": "Q12",
+    "question": "What was the organization's total Scope 1 carbon emissions in metric tons?",
+    "expected_answer": null,
+    "relevant_chunk_ids": [],
+    "should_answer": false
+  }
+]

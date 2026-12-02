@@ -1,0 +1,356 @@
+{
+  "dataset_name": "ESG and Technology Evaluation Dataset",
+  "source_document": "451-esg-and-tech-dckb-report.pdf",
+  "source_document_id": 127,
+  "description": "30-question evaluation set grounded in the exported PostgreSQL chunk previews. Relevant chunk IDs refer to document_chunks.id, not chunk_index.",
+  "questions": [
+    {
+      "id": "ET01",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What is the central purpose of the report “ESG and Technology: Impacts and Implications”?",
+      "expected_answer": "The report examines how technology affects environmental, social and governance issues, and how the technology industry can influence the broader ESG agenda.",
+      "relevant_chunk_ids": [
+        169
+      ]
+    },
+    {
+      "id": "ET02",
+      "type": "factual",
+      "should_answer": true,
+      "question": "According to the report, what percentage of manufacturing respondents had partially or fully deployed digital twin or digital thread processes across operational systems?",
+      "expected_answer": "68%.",
+      "relevant_chunk_ids": [
+        319
+      ]
+    },
+    {
+      "id": "ET03",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What are the main ways cloud providers can reduce the carbon footprint of workloads, as described in the report?",
+      "expected_answer": "Through more efficient servers and higher server utilization, more efficient datacenter facilities, and reduced electricity consumption and renewable energy usage.",
+      "relevant_chunk_ids": [
+        220,
+        221
+      ]
+    },
+    {
+      "id": "ET04",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What share of the reported cloud carbon reduction was attributed to more efficient servers and higher server utilization?",
+      "expected_answer": "61%.",
+      "relevant_chunk_ids": [
+        221
+      ]
+    },
+    {
+      "id": "ET05",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What share of the reported cloud carbon reduction was attributed to more efficient datacenter facilities?",
+      "expected_answer": "11%.",
+      "relevant_chunk_ids": [
+        221
+      ]
+    },
+    {
+      "id": "ET06",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What share of the reported cloud carbon reduction was attributed to reduced electricity consumption and renewable energy usage?",
+      "expected_answer": "17%.",
+      "relevant_chunk_ids": [
+        221
+      ]
+    },
+    {
+      "id": "ET07",
+      "type": "factual",
+      "should_answer": true,
+      "question": "Why does the report say that 5G's improved energy efficiency per tower may not necessarily reduce total emissions?",
+      "expected_answer": "The report says 5G requires many more towers and generates much more data, potentially increasing overall energy use and carbon emissions despite per-tower efficiency gains.",
+      "relevant_chunk_ids": [
+        208,
+        209
+      ]
+    },
+    {
+      "id": "ET08",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What percentage of organizations in the report's cited survey said they test AI models for bias before or after deployment?",
+      "expected_answer": "66%.",
+      "relevant_chunk_ids": [
+        271
+      ]
+    },
+    {
+      "id": "ET09",
+      "type": "factual",
+      "should_answer": true,
+      "question": "Which dimensions or principles does the report associate with responsible AI?",
+      "expected_answer": "Fairness, inclusiveness, reliability and safety, transparency, privacy and security, and accountability; the report also discusses energy efficiency of large-scale deep learning models.",
+      "relevant_chunk_ids": [
+        268
+      ]
+    },
+    {
+      "id": "ET10",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What does the report identify as a key challenge when comparing ESG performance across companies?",
+      "expected_answer": "The lack of regulatory requirements and standardization in ESG reporting creates data-quality and comparability challenges.",
+      "relevant_chunk_ids": [
+        267,
+        279,
+        280
+      ]
+    },
+    {
+      "id": "ET11",
+      "type": "factual",
+      "should_answer": true,
+      "question": "How can digital twins and digital threads support ESG compliance?",
+      "expected_answer": "They provide visibility into components, machinery and supply chains, helping organizations measure, manage and enforce regulations and ESG targets.",
+      "relevant_chunk_ids": [
+        319,
+        320
+      ]
+    },
+    {
+      "id": "ET12",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What additional dimension do digital threads add to the visibility provided by digital twins?",
+      "expected_answer": "Time: digital threads provide a historical or temporal view of factories, processes and machinery in addition to the visibility digital twins provide.",
+      "relevant_chunk_ids": [
+        321
+      ]
+    },
+    {
+      "id": "ET13",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What example does the report use to illustrate how supply-chain transparency can help trace environmental impacts?",
+      "expected_answer": "The cobalt used in electric-vehicle batteries, whose impacts span extraction in the Democratic Republic of the Congo, rail transport to South Africa, shipping to China, refining and battery-cell manufacturing.",
+      "relevant_chunk_ids": [
+        322,
+        323
+      ]
+    },
+    {
+      "id": "ET14",
+      "type": "factual",
+      "should_answer": true,
+      "question": "How does the report describe serverless computing's pricing model?",
+      "expected_answer": "Serverless uses a pay-for-use model, charging for the resources consumed by function execution rather than pre-purchased capacity.",
+      "relevant_chunk_ids": [
+        241
+      ]
+    },
+    {
+      "id": "ET15",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What environmental benefit does the report associate with serverless computing?",
+      "expected_answer": "Because resources are consumed on demand, serverless can use less compute and energy than continuously provisioned virtual-machine workloads in some cases, although the report notes that providers had not yet published service-efficiency data for this model.",
+      "relevant_chunk_ids": [
+        242,
+        243,
+        244
+      ]
+    },
+    {
+      "id": "ET16",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What does the report say about cybersecurity's role in corporate governance?",
+      "expected_answer": "Cybersecurity is increasingly a governance priority, and organizations should assess cyber risk in business terms, including its potential financial impact, and invest proactively in mitigating deficiencies.",
+      "relevant_chunk_ids": [
+        300,
+        301,
+        304
+      ]
+    },
+    {
+      "id": "ET17",
+      "type": "factual",
+      "should_answer": true,
+      "question": "Which smart-city IoT use case was most frequently reported by public-sector respondents in the cited survey, and what percentage reported it?",
+      "expected_answer": "Video surveillance, at 41%.",
+      "relevant_chunk_ids": [
+        315
+      ]
+    },
+    {
+      "id": "ET18",
+      "type": "factual",
+      "should_answer": true,
+      "question": "How can IoT location and status data help reduce environmental harm?",
+      "expected_answer": "Location and status data can help optimize routes and operations, reducing vehicle emissions and the risk of spoilage or other avoidable environmental impacts.",
+      "relevant_chunk_ids": [
+        327,
+        328
+      ]
+    },
+    {
+      "id": "ET19",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What does the report mean by an operational culture in the context of workforce social responsibility?",
+      "expected_answer": "An organization-wide approach that connects employee support and human-capital practices with business resilience, risk management, productivity and financial performance, rather than leaving culture as a siloed or purely values-based concept.",
+      "relevant_chunk_ids": [
+        336,
+        337,
+        338
+      ]
+    },
+    {
+      "id": "ET20",
+      "type": "factual",
+      "should_answer": true,
+      "question": "What percentage of HR professionals in the cited survey identified learning and development as their biggest area of investment for the following year?",
+      "expected_answer": "40%.",
+      "relevant_chunk_ids": [
+        345,
+        347
+      ]
+    },
+    {
+      "id": "ET21",
+      "type": "comparative",
+      "should_answer": true,
+      "question": "Compare the report's discussion of cloud sustainability with its discussion of datacenter sustainability. What are the shared themes and the distinct considerations?",
+      "expected_answer": "Both discussions emphasize energy efficiency, emissions reduction and renewable energy. The cloud discussion highlights efficient servers, utilization and facilities as sources of carbon reduction, while the datacenter discussion also addresses facility-level issues such as electricity demand, water use, backup generation, weather resilience and location/workload decisions.",
+      "relevant_chunk_ids": [
+        220,
+        221,
+        285,
+        286,
+        287,
+        288,
+        289
+      ]
+    },
+    {
+      "id": "ET22",
+      "type": "comparative",
+      "should_answer": true,
+      "question": "Compare digital twins and digital threads as described in the report. What does each contribute to ESG visibility?",
+      "expected_answer": "Digital twins provide a synchronized view of the current state of equipment, factories and processes. Digital threads add a temporal dimension, connecting information over time and across the lifecycle or supply chain, supporting traceability and ESG measurement.",
+      "relevant_chunk_ids": [
+        319,
+        320,
+        321,
+        322
+      ]
+    },
+    {
+      "id": "ET23",
+      "type": "comparative",
+      "should_answer": true,
+      "question": "Compare the ESG risks of 5G expansion with the ESG opportunities of IoT-enabled operational visibility.",
+      "expected_answer": "The report notes that 5G can enable smart factories, cities and connected services, but the growth in towers, data and devices may increase total energy use and emissions. IoT operational visibility can support traceability, better monitoring and more efficient processes, potentially reducing emissions and environmental harm; these benefits also depend on responsible deployment and governance.",
+      "relevant_chunk_ids": [
+        207,
+        208,
+        209,
+        318,
+        319,
+        327,
+        328
+      ]
+    },
+    {
+      "id": "ET24",
+      "type": "comparative",
+      "should_answer": true,
+      "question": "Compare the report's responsible-AI concerns with its personal-data privacy concerns. What governance responsibilities arise in each area?",
+      "expected_answer": "Responsible AI requires attention to fairness, inclusiveness, reliability, safety, transparency, privacy, security and accountability, including testing models for bias. Personal-data privacy requires responsible collection and use of data, transparency, protection and respect for individuals' rights and control. Both require governance safeguards and organizational accountability.",
+      "relevant_chunk_ids": [
+        268,
+        270,
+        271,
+        272,
+        274
+      ]
+    },
+    {
+      "id": "ET25",
+      "type": "comparative",
+      "should_answer": true,
+      "question": "Compare cybersecurity governance with workforce governance in the report. How do technology and organizational practices contribute to each?",
+      "expected_answer": "Cybersecurity governance uses risk measurement, business and financial impact assessment, controls and proactive investment to manage threats. Workforce governance uses connected people-management systems, skills planning, scenario modeling, employee engagement and organizational culture to manage human-capital risks and resilience. Both require cross-functional systems, controls and accountability.",
+      "relevant_chunk_ids": [
+        300,
+        301,
+        304,
+        342,
+        343,
+        344,
+        345,
+        346
+      ]
+    },
+    {
+      "id": "ET26",
+      "type": "analytical",
+      "should_answer": true,
+      "question": "Based on the report, why would it be misleading to evaluate a technology's environmental impact using efficiency per device or per unit alone?",
+      "expected_answer": "The report's 5G discussion shows that improved efficiency per tower can be outweighed by deploying many more towers and supporting much more data and more devices. The overall footprint depends on total scale and aggregate demand, not just unit efficiency.",
+      "relevant_chunk_ids": [
+        208,
+        209
+      ]
+    },
+    {
+      "id": "ET27",
+      "type": "analytical",
+      "should_answer": true,
+      "question": "Using the report's discussion, explain why ESG data quality and standardization are important for organizations making decisions or reporting progress.",
+      "expected_answer": "Without consistent standards and reliable data, organizations and stakeholders cannot confidently compare performance, assess progress or reach firm conclusions. Discrepancies between voluntary disclosures and regulatory reporting can also undermine trust and create disputes about accuracy.",
+      "relevant_chunk_ids": [
+        267,
+        279,
+        280
+      ]
+    },
+    {
+      "id": "ET28",
+      "type": "analytical",
+      "should_answer": true,
+      "question": "Based on the report, how can technology contribute to both the social and governance dimensions of ESG in workforce management?",
+      "expected_answer": "Workforce technologies can improve employee experience, engagement, skills development and access to learning, supporting the social dimension. Integrated people-management tools, scenario planning, skills visibility, workforce planning and controls can also improve human-capital oversight, risk management and accountability, supporting governance.",
+      "relevant_chunk_ids": [
+        334,
+        335,
+        339,
+        342,
+        343,
+        344,
+        345,
+        346,
+        348,
+        349
+      ]
+    },
+    {
+      "id": "ET29",
+      "type": "unanswerable",
+      "should_answer": false,
+      "question": "What was the exact global percentage reduction in datacenter carbon emissions achieved during calendar year 2025, according to this report?",
+      "expected_answer": null,
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "ET30",
+      "type": "unanswerable",
+      "should_answer": false,
+      "question": "Which specific AI foundation model does the report recommend every enterprise should deploy in production?",
+      "expected_answer": null,
+      "relevant_chunk_ids": []
+    }
+  ]
+}
