@@ -1,8 +1,10 @@
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.services.embedding_service import generate_embedding
+from app.services.hybrid_search import hybrid_search
 from app.services.llm_service import generate_answer
-from app.services.semantic_search import search_similar_chunks
+from app.services.reranking_service import rerank_chunks
 
 NO_ANSWER_MESSAGE = "I couldn't find relevant information in the provided documents."
 
@@ -21,10 +23,31 @@ def generate_rag_answer(db: Session, question: str, top_k: int = 5) -> dict:
     # 1. Generate embedding for the user's question.
     query_embedding = generate_embedding(question)
 
+    settings = get_settings()
+
     # 2. Retrieve relevant document chunks.
-    retrieved_chunks = search_similar_chunks(
-        db=db, query_embedding=query_embedding, limit=top_k
-    )
+    if settings.reranker_enabled:
+        candidate_chunks = hybrid_search(
+            db=db,
+            query=question,
+            query_embedding=query_embedding,
+            limit=20
+        )
+
+        retrieved_chunks = rerank_chunks(
+            question=question,
+            chunks=candidate_chunks,
+            top_k=top_k
+        )
+    else:
+        retrieved_chunks = hybrid_search(
+            db=db,
+            query=question,
+            query_embedding=query_embedding,
+            limit=top_k
+        )
+
+
 
     # 3. Handel cases where no relavant chunk found.
     if not retrieved_chunks:

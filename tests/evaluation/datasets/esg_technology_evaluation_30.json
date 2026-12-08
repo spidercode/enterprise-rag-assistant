@@ -301,8 +301,8 @@
       "question": "Based on the report, why would it be misleading to evaluate a technology's environmental impact using efficiency per device or per unit alone?",
       "expected_answer": "The report's 5G discussion shows that improved efficiency per tower can be outweighed by deploying many more towers and supporting much more data and more devices. The overall footprint depends on total scale and aggregate demand, not just unit efficiency.",
       "relevant_chunk_ids": [
-        208,
-        209
+        207,
+        208
       ]
     },
     {

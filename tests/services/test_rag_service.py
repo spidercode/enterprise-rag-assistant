@@ -30,6 +30,12 @@ def mock_rag_dependencies(monkeypatch):
 
     mock_search = MagicMock(return_value=mock_chunks)
 
+    mock_settings = MagicMock()
+    mock_settings.reranker_enabled = True
+    mock_reranker = MagicMock(
+            side_effect=lambda question, chunks, top_k: chunks[:top_k]
+        )
+
     mock_llm = MagicMock(
         return_value=("Employees must change their passwords every 90 days.")
     )
@@ -42,7 +48,7 @@ def mock_rag_dependencies(monkeypatch):
 
     monkeypatch.setattr(
         rag_service,
-        "search_similar_chunks",
+        "hybrid_search",
         mock_search,
     )
 
@@ -52,11 +58,16 @@ def mock_rag_dependencies(monkeypatch):
         mock_llm,
     )
 
+    monkeypatch.setattr(rag_service, "get_settings", lambda: mock_settings)
+    monkeypatch.setattr(rag_service, "rerank_chunks", mock_reranker)
+
     return {
         "embedding": mock_embedding,
         "search": mock_search,
         "llm": mock_llm,
         "chunks": mock_chunks,
+        "settings": mock_settings,
+        "reranker": mock_reranker,
     }
 
 
@@ -100,8 +111,15 @@ def test_generate_rag_answer_calls_services_in_correct_order(
 
     mock_rag_dependencies["search"].assert_called_once_with(
         db=db,
+        query="What is the password policy?",
         query_embedding=[0.1] * 384,
-        limit=3,
+        limit=20,
+    )
+
+    mock_rag_dependencies["reranker"].assert_called_once_with(
+        question="What is the password policy?",
+        chunks=mock_rag_dependencies["chunks"],
+        top_k=3,
     )
 
     mock_rag_dependencies["llm"].assert_called_once()
@@ -157,3 +175,26 @@ def test_generate_rag_answer_rejects_invalid_top_k(top_k):
             question="What is the password policy?",
             top_k=top_k,
         )
+
+
+def test_generate_rag_answer_skips_reranking_when_disabled(
+    mock_rag_dependencies,
+):
+    db = MagicMock()
+
+    mock_rag_dependencies["settings"].reranker_enabled = False
+
+    rag_service.generate_rag_answer(
+        db=db,
+        question="What is the password policy?",
+        top_k=3,
+    )
+
+    mock_rag_dependencies["search"].assert_called_once_with(
+        db=db,
+        query="What is the password policy?",
+        query_embedding=[0.1] * 384,
+        limit=3,
+    )
+
+    mock_rag_dependencies["reranker"].assert_not_called()

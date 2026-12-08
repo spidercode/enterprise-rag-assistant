@@ -1,10 +1,9 @@
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import URL, create_engine, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base
+from app.core.config import get_settings
 from app.models.document import Document
 from app.models.document_chunk import DocumentChunk
 from app.services.chunk_persistence import save_document_chunks
@@ -14,25 +13,30 @@ TEST_EMBEDDINGS = [0.0] * 384
 
 @pytest.fixture
 def db_session():
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+    settings = get_settings()
+
+    database_url = URL.create(
+        drivername="postgresql+psycopg",
+        username=settings.database_user,
+        password=settings.database_password,
+        host=settings.database_host,
+        port=settings.database_port,
+        database="enterprise_rag_test",
     )
 
-    Base.metadata.create_all(bind=engine)
+    engine = create_engine(database_url, pool_pre_ping=True)
 
     TestingSessionLocal = sessionmaker(
         bind=engine,
+        class_=Session,
         autoflush=False,
         autocommit=False,
-        class_=Session,
+        expire_on_commit=False,
     )
 
     with TestingSessionLocal() as session:
         yield session
 
-    Base.metadata.drop_all(bind=engine)
     engine.dispose()
 
 
@@ -47,7 +51,12 @@ def document(db_session):
     )
     db_session.add(document)
     db_session.commit()
-    return document
+    db_session.refresh(document)
+
+    yield document
+
+    db_session.delete(document)
+    db_session.commit()
 
 
 def test_save_document_chunks_persists_chunks(db_session, document):

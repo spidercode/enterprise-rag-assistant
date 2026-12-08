@@ -6,91 +6,90 @@ from fastapi.testclient import TestClient
 from sqlalchemy import URL, create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.core.config import get_settings
-from app.db.session import Base, get_db
+from app.db.session import get_db
 from app.main import app
 from app.models.document import Document
 from app.models.document_chunk import DocumentChunk
 from app.services.pdf_extractor import PDFExtractionError
 
-TEST_DATABASE_URL = "sqlite://"
 
-test_engine = create_engine(
-    TEST_DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
-
-TestingSessionLocal = sessionmaker(
-    bind=test_engine,
-    class_=Session,
-    autoflush=False,
-    expire_on_commit=False,
-)
-
-
-@pytest.fixture
-def client():
-    """Provide an isolated in-memory database for each test."""
-    Base.metadata.create_all(bind=test_engine)
-
-    def override_get_db():
-        with TestingSessionLocal() as db:
-            yield db
-
-    app.dependency_overrides[get_db] = override_get_db
-
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
-    Base.metadata.drop_all(bind=test_engine)
-
-
-@pytest.fixture
-def concurrent_client(tmp_path):
-    """Provide a file-backed SQLite database for concurrency tests."""
-
-    database_path = tmp_path / "concurrency.db"
+def create_test_database():
+    """Create a session factory connected to the isolated PostgreSQL test DB."""
+    settings = get_settings()
 
     database_url = URL.create(
-        drivername="sqlite",
-        database=str(database_path),
+        drivername="postgresql+psycopg",
+        username=settings.database_user,
+        password=settings.database_password,
+        host=settings.database_host,
+        port=settings.database_port,
+        database="enterprise_rag_test",
     )
 
-    concurrency_engine = create_engine(
-        database_url,
-        connect_args={"check_same_thread": False},
-    )
+    engine = create_engine(database_url, pool_pre_ping=True)
 
-    ConcurrencySessionLocal = sessionmaker(
-        bind=concurrency_engine,
+    TestSessionLocal = sessionmaker(
+        bind=engine,
         class_=Session,
         autoflush=False,
         expire_on_commit=False,
     )
 
-    Base.metadata.create_all(bind=concurrency_engine)
+    return engine, TestSessionLocal
+
+
+def clear_test_data(session_factory):
+    """Remove test records while preserving the database schema."""
+    with session_factory() as db:
+        db.query(DocumentChunk).delete()
+        db.query(Document).delete()
+        db.commit()
+
+
+@pytest.fixture
+def client():
+    """Provide a PostgreSQL-backed test client."""
+    engine, TestSessionLocal = create_test_database()
+    clear_test_data(TestSessionLocal)
 
     def override_get_db():
-        with ConcurrencySessionLocal() as db:
+        with TestSessionLocal() as db:
             yield db
 
     app.dependency_overrides[get_db] = override_get_db
 
-    with TestClient(app) as test_client:
-        test_client.db_session_factory = ConcurrencySessionLocal
-        yield test_client
+    try:
+        with TestClient(app) as test_client:
+            test_client.db_session_factory = TestSessionLocal
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        clear_test_data(TestSessionLocal)
+        engine.dispose()
 
-    app.dependency_overrides.clear()
-    Base.metadata.drop_all(bind=concurrency_engine)
-    from sqlalchemy import inspect
 
-    print("Concurrency DB URL:", concurrency_engine.url)
-    print("Tables created:", inspect(concurrency_engine).get_table_names())
-    concurrency_engine.dispose()
+@pytest.fixture
+def concurrent_client():
+    """Provide a PostgreSQL-backed client for concurrency tests."""
+    engine, TestSessionLocal = create_test_database()
+    clear_test_data(TestSessionLocal)
+
+    def override_get_db():
+        with TestSessionLocal() as db:
+            yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    try:
+        with TestClient(app) as test_client:
+            test_client.db_session_factory = TestSessionLocal
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        clear_test_data(TestSessionLocal)
+        engine.dispose()
 
 
 @pytest.fixture
@@ -119,6 +118,8 @@ def postgres_concurrent_client():
         autoflush=False,
         expire_on_commit=False,
     )
+
+    clear_test_data(PostgresSessionLocal)
 
     def override_get_db():
         with PostgresSessionLocal() as db:
@@ -191,7 +192,7 @@ def test_upload_valid_pdf_returns_extracted_text_and_saves_metadata(
     assert data["chunk_count"] >= 1
     assert "Enterprise RAG Assistant" in data["text"]
 
-    with TestingSessionLocal() as db:
+    with client.db_session_factory() as db:
         saved_document = db.get(Document, data["document_id"])
 
         assert saved_document is not None
@@ -342,7 +343,7 @@ def test_upload_marks_document_failed_when_extraction_fails(
     assert response.status_code == 422
     assert response.json()["detail"] == "Simulated extraction failure"
 
-    with TestingSessionLocal() as db:
+    with client.db_session_factory() as db:
         failed_documents = (
             db.query(Document).filter(Document.filename == "failed.pdf").all()
         )
@@ -387,7 +388,7 @@ def test_upload_marks_document_failed_when_chunk_persistence_fails(
     assert response.status_code == 500
     assert response.json()["detail"] == ("Failed to save the uploaded document.")
 
-    with TestingSessionLocal() as db:
+    with client.db_session_factory() as db:
         failed_document = (
             db.query(Document).filter(Document.filename == "database_failure.pdf").one()
         )

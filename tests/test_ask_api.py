@@ -5,7 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base, get_db
+from app.db.session import get_db
 from app.main import app
 from app.services.llm_service import LLMServiceError
 
@@ -27,8 +27,7 @@ TestingSessionLocal = sessionmaker(
 
 @pytest.fixture
 def client():
-    """Provide an isolated in-memory database for each test."""
-    Base.metadata.create_all(bind=test_engine)
+    """Provide a test client with an isolated database session."""
 
     def override_get_db():
         with TestingSessionLocal() as db:
@@ -40,8 +39,6 @@ def client():
         yield test_client
 
     app.dependency_overrides.clear()
-    Base.metadata.drop_all(bind=test_engine)
-
 
 def test_ask_returns_answer_with_sources(
     client: TestClient,
