@@ -101,6 +101,52 @@ MRR@5 improves by approximately **30.8% relative to the Hybrid 1:1 baseline**.
 
 Hybrid 1:1 with cross-encoder reranking is the leading retrieval configuration in this evaluation. It provides the strongest overall retrieval and ranking performance among the five strategies tested.
 
+### Cross-Encoder Model Comparison
+
+To investigate whether reranker model selection could further improve retrieval quality, two cross-encoder models were evaluated using identical hybrid 1:1 candidate pools.
+
+#### Models Compared
+
+1. **MS MARCO:** `cross-encoder/ms-marco-MiniLM-L-6-v2` (existing production reranker).
+2. **BGE:** `BAAI/bge-reranker-base` (alternative reranker).
+
+#### Benchmark Methodology
+
+- **Dataset:** `esg_technology_evaluation_30.json`
+- **Evaluated questions:** 28 answerable questions.
+- **Candidate generation:** Semantic search and full-text search, each retrieving up to 20 candidates.
+- **Fusion:** Equal-weight Reciprocal Rank Fusion (RRF), with k = 60.
+- **Comparison:** Both rerankers received the exact same fused candidate pool for each question.
+- **Metrics:** Recall@3, Recall@5, and MRR@5.
+
+The rerankers were evaluated independently to isolate the impact of model selection on ranking quality. Both models were evaluated against the same ground-truth relevance labels.
+
+The MS MARCO benchmark results were also verified against the original retrieval evaluator, producing identical aggregate metrics. This confirmed the reproducibility of the benchmark baseline.
+
+#### Full-Dataset Results
+
+| Metric | MS MARCO | BGE |
+|---|---:|---:|
+| Recall@3 | **63.19%** | 54.51% |
+| Recall@5 | **71.68%** | 65.70% |
+| MRR@5 | **75.12%** | 62.56% |
+
+#### Key Observations
+
+1. **MS MARCO performs better overall:** It achieves higher Recall@3, Recall@5, and MRR@5 across the 28-question evaluation dataset.
+2. **BGE improves selected difficult questions:** BGE performs better on questions such as ET21, where its first relevant chunk is ranked first compared with rank six for MS MARCO.
+3. **Performance varies by question:** BGE improves some rankings but performs worse on other questions, including ET03, ET10, ET15, and ET16.
+4. **ET28 remains challenging:** MS MARCO ranks relevant chunks at positions 12, 15, and 27, while BGE ranks them at positions 8, 12, and 27. Neither model retrieves a labeled relevant chunk in the top five.
+
+#### Model Selection Decision
+
+Based on the full-dataset results, the existing MS MARCO cross-encoder remains the selected production reranker.
+
+Although BGE improves ranking for selected questions, its overall performance is lower across all three evaluation metrics. Replacing the existing model would therefore introduce a regression in the current benchmark.
+
+BGE remains a useful experimental alternative for future evaluation.
+
+The results also demonstrate that reranker selection alone cannot solve every retrieval failure. Further improvements should investigate candidate generation, query understanding, and ranking strategies for complex multi-aspect questions.
 
 ## 4. Candidate Recall Analysis
 
@@ -132,7 +178,7 @@ However, candidate-generation failures also remain. A reranker cannot recover re
 ### Example Failure Cases
 
 - **ET21:** Combined candidate recall is 71.43%, but final Recall@5 is 0%. This indicates both incomplete candidate coverage and a ranking problem.
-- **ET28:** Combined candidate recall is only 30%. This is primarily a candidate-generation problem because most of its labeled relevant chunks are missing from the initial candidate pool.
+- **ET28:** Combined candidate recall is 30%. The reranker comparison confirms that relevant chunks are present in the candidate pool but are ranked poorly. MS MARCO ranks them at positions 12, 15, and 27, while BGE ranks them at positions 8, 12, and 27. This demonstrates that ET28 has both candidate-generation and reranking limitations.
 
 ### Conclusion
 
@@ -145,10 +191,10 @@ Hybrid retrieval improves candidate coverage by combining semantic similarity an
 
 The evaluation identified two questions with zero Recall@5:
 
-| Question | Topic | Candidate Recall@40 | Final Recall@5 |
-|---|---|---:|---:|
-| ET21 | Cloud and datacenter sustainability comparison | 71.43% | 0% |
-| ET28 | Technology in workforce social and governance | 30.00% | 0% |
+| Question | Topic | Candidate Recall@40 | MS MARCO Recall@5 | BGE Recall@5 |
+|---|---|---:|---:|---:|
+| ET21 | Cloud and datacenter sustainability comparison | 71.43% | 0% | 28.57% |
+| ET28 | Technology in workforce social and governance | 30.00% | 0% | 0% |
 
 #### ET21 — Cloud and Datacenter Sustainability
 
@@ -163,11 +209,12 @@ This indicates two improvement opportunities:
 
 #### ET28 — Workforce Management and ESG
 
-This question requires information covering both social and governance dimensions of workforce management.
+This question has two distinct retrieval limitations:
 
-Combined candidate recall is only 30%, meaning most labeled relevant chunks are absent from the initial candidate pool.
+- Candidate generation retrieves only 30% of the labeled relevant chunks.
+- Both rerankers fail to place the retrieved relevant chunks within the top five.
 
-This is primarily a candidate-generation limitation. Improving reranking alone will not solve this problem.
+Improving candidate generation and reranking will therefore both be necessary.
 
 ### Known Limitations
 

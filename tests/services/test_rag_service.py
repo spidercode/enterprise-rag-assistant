@@ -37,7 +37,10 @@ def mock_rag_dependencies(monkeypatch):
         )
 
     mock_llm = MagicMock(
-        return_value=("Employees must change their passwords every 90 days.")
+        return_value={
+            "status": "answered",
+            "answer": "Employees must change their passwords every 90 days.",
+        }
     )
 
     monkeypatch.setattr(
@@ -82,7 +85,10 @@ def test_generate_rag_answer_returns_answer_and_sources(
         top_k=5,
     )
 
-    assert result["answer"] == ("Employees must change their passwords every 90 days.")
+    assert result["status"] == "answered"
+    assert result["answer"] == (
+        "Employees must change their passwords every 90 days."
+    )
 
     assert len(result["sources"]) == 2
 
@@ -148,6 +154,7 @@ def test_generate_rag_answer_does_not_call_llm_when_no_chunks_found(
 
     assert result["answer"] == rag_service.NO_ANSWER_MESSAGE
     assert result["sources"] == []
+    assert result["status"] == "abstained"
 
     mock_rag_dependencies["llm"].assert_not_called()
 

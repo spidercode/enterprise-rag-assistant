@@ -8,3 +8,14 @@ __pycache__/
 !.env.example
 # Temporary experimentation
 app/test.ipynb
+
+# IDE configuration
+.idea/
+.vscode/
+
+# Generated evaluation outputs
+evaluation-results/
+evaluation-results-reranked.txt
+
+# Local diagnostic experiments
+scripts/diagnose_et28_retrieval.py
